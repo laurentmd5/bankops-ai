@@ -1,0 +1,109 @@
+# BankOps AI
+
+> **AVERTISSEMENT — SIMULATEUR ÉDUCATIF UNIQUEMENT**  
+> **BankOps AI** est un laboratoire technique et pédagogique destiné à démontrer l'ingénierie logicielle fintech, le QA automatisé, le DevSecOps, le Cloud hybride, l'Observability-Driven Development (ODD), le SRE et l'AIOps strictement en lecture seule.  
+> **Aucune opération financière réelle, aucune donnée bancaire ou personnelle réelle, aucune prétention de conformité réglementaire (PCI DSS / DSP2).** Toutes les données utilisées sont 100 % synthétiques.
+
+[![CI](https://github.com/laurentmd5/bankops-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/laurentmd5/bankops-ai/actions/workflows/ci.yml)
+
+---
+
+## Vision & principes directeurs
+
+1. **Intégrité comptable d'abord** : `Decimal` + `NUMERIC(20,4)` (jamais `float`), ledger en partie double immuable, PostgreSQL comme unique source de vérité, transactions SQL ACID, idempotence persistée avec contrainte `UNIQUE` DB.
+2. **Architecture progressive** : monolithe modulaire FastAPI d'abord, Transactional Outbox avant broker, CQRS progressif avec fraîcheur/lag explicite, zéro sur-ingénierie prématurée.
+3. **QA au-delà des tests unitaires** : invariants financiers (`FIN-001` à `FIN-015`), concurrence réelle sur PostgreSQL, tests basés sur les propriétés (`Hypothesis`), contrats API, sécurité, observabilité et performance (`k6`).
+4. **ODD, SRE & AIOps read-only** : OpenTelemetry + Grafana Alloy + Grafana Cloud, alertes Slack indépendantes de l'IA, et futur agent SRE strictement en lecture seule.
+
+---
+
+## Documentation d'architecture & gouvernance
+
+| Document | Contenu |
+|---|---|
+| [Rapport d'audit initial (Lot 0)](docs/audit-report.md) | État du dépôt, outillage, risques, hypothèses et estimations |
+| [Diagrammes C4 & Séquences](docs/architecture/c4-and-sequences.md) | C4 niveaux 1–3 + séquences transfert nominal, retry idempotent, rollback et Outbox |
+| [Guide technique Lot 1 — Banking Core](docs/architecture/banking-core-guide.md) | Modèle de données (ER), contraintes/triggers PostgreSQL, contrats API v1 et invariants |
+| [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-009 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD) |
+| [Threat Model](docs/threat-model/threat-model.md) | Analyse STRIDE, menaces fintech/ledger, AIOps/prompt injection et frontières de confiance |
+| [Backlog ordonné (Lots 0 à 11)](docs/backlog.md) | Plan de réalisation incrémental, dépendances, critères de sortie et tests associés |
+
+---
+
+## Architecture du dépôt (`bankops-ai`)
+
+```text
+bankops-ai/
+├── app/
+│   ├── api/            # Routes REST v1, schémas Pydantic v2, dépendances Auth/RBAC/Idempotency
+│   ├── core/           # Config validée, DB async (psycopg v3), monnaie Decimal, sécurité, logs JSON
+│   ├── identity/       # Utilisateurs synthétiques, scrypt, JWT, RBAC (customer/admin/auditor)
+│   ├── customers/      # Profils clients synthétiques
+│   ├── accounts/       # Comptes clients & comptes système clearing, contrôle IDOR
+│   ├── transfers/      # Orchestrateur ACID, Idempotency-Key, verrous ordonnés, retries, Outbox
+│   ├── ledger/         # Journal immuable en partie double & service de réconciliation
+│   ├── fraud/          # Règles déterministes antifraude (versionnées)
+│   ├── read_models/    # Query side CQRS (Phase 1 : lectures primaires fortement cohérentes)
+│   ├── audit/          # Journal d'audit append-only
+│   ├── notifications/  # Module asynchrone (Lot 4)
+│   └── observability/  # Instrumentation OpenTelemetry ODD (Lot 3)
+├── migrations/         # Migrations Alembic + triggers PostgreSQL d'immuabilité
+├── tests/
+│   ├── unit/               # Tests unitaires rapides sans dépendance externe
+│   └── banking_invariants/ # Tests PostgreSQL réels (FIN-001..FIN-012, triggers, IDOR)
+├── docs/               # Audit, C4, guides, ADR, threat model, backlog
+├── .github/workflows/  # CI GitHub Actions (PostgreSQL 16 + Redis 7)
+├── compose.yaml        # Stack locale PostgreSQL 16 + Redis 7
+└── pyproject.toml      # Dépendances gérées par uv, Ruff, Mypy strict, Pytest
+```
+
+---
+
+## Démarrage rapide
+
+### Prérequis
+- Python **3.13+** et [`uv`](https://docs.astral.sh/uv/)
+- Docker Compose (optionnel en local ; les tests PostgreSQL s'exécutent automatiquement dans **GitHub Actions**)
+
+### 1. Installer les dépendances
+```bash
+uv sync
+```
+
+### 2. Vérifications locales rapides (sans PostgreSQL)
+```bash
+uv run ruff check .
+uv run mypy app tests
+uv run pytest -v tests/unit
+```
+
+### 3. Suite complète avec PostgreSQL réel (local ou CI)
+```bash
+docker compose up -d
+uv run alembic upgrade head
+uv run pytest -v
+```
+
+### 4. Lancer l'API en local
+```bash
+cp .env.example .env
+uv run uvicorn app.main:app --reload
+# Documentation OpenAPI interactive : http://127.0.0.1:8000/docs
+```
+
+---
+
+## Feuille de route par lots
+
+| Lot | Périmètre | Statut |
+|---|---|---|
+| **Lot 0** | Discovery, Audit, C4, ADR-001..009, Threat Model, Backlog | Validé |
+| **Lot 1** | Banking Core & Ledger (FastAPI, PostgreSQL, Alembic, triggers, CI) | Implémenté (tests unitaires verts en local ; CI PG à valider sur GitHub) |
+| **Lot 2** | QA bancaire avancé (FIN-003, FIN-005, FIN-007, FIN-008, Hypothesis, contrats) | Prochaine étape |
+| **Lot 3** | Observability-Driven Development (ODD) local (OpenTelemetry, tests signaux) | À faire |
+| **Lot 4** | Async & CQRS (Outbox publisher, consumers idempotents, lag, FIN-013..015) | À faire |
+| **Lot 5** | Containerisation non-root & CI DevSecOps (Gitleaks, Semgrep, Trivy, Syft, GHCR) | À faire |
+| **Lot 6–7** | Cloud hybride (Terraform, Ansible, Contabo, AWS K3s, WireGuard, Argo CD, HomeLab) | À faire |
+| **Lot 8–9** | Grafana Cloud, Alloy, SLO, Alertes Slack, k6, Pyroscope, Game Days | À faire |
+| **Lot 10** | BankOps SRE Agent (AIOps strictement read-only) | À faire |
+| **Lot 11** | Parcours formation YouTube en français (14 épisodes reproductibles) | À faire |
