@@ -31,8 +31,9 @@
 | [SLO, Alertes Grafana, Dashboards & Alloy](observability/slo/slos.yaml) | SLI/SLO (99,5 %, P95 < 300 ms, 5xx < 1 %), alertes Slack indépendantes, config Alloy anti-PII |
 | [Suite Performance k6](k6/load.js) | Profils `smoke`, `load`, `stress`, `spike`, `soak` alignés sur les SLO |
 | [Runbooks SRE & Postmortem](docs/runbooks/RB-001-high-latency-or-db-contention.md) | Procédures d'incident (`RB-001` à `RB-004`) et modèle de postmortem sans blâme |
-| [BankOps SRE Agent — AIOps Read-Only (Lot 10)](docs/aiops/sre-agent-design.md) | Allowlist read-only, RBAC K8s minimal, défense prompt injection (`TM-09`/`TM-10`) |
-| [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-009 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD) |
+| [BankOps SRE Agent — AIOps Read-Only (Lot 10)](docs/aiops/sre-agent-design.md) | Allowlist read-only, corrélation alert storm, priorisation `P0`–`P3`, call-chain RCA, RBAC K8s |
+| [BankOps MCP Server (ADR-010)](mcp_server/server.py) | Passerelle MCP Python read-only (Tools Banking/SRE agrégés, Resources Runbooks/ADR, anti path-traversal & anti-PII) |
+| [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-010 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD, MCP) |
 | [Threat Model](docs/threat-model/threat-model.md) | Analyse STRIDE, menaces fintech/ledger, AIOps/prompt injection et frontières de confiance |
 | [Backlog ordonné (Lots 0 à 11)](docs/backlog.md) | Plan de réalisation incrémental, dépendances, critères de sortie et tests associés |
 
