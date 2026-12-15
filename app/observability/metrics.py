@@ -91,3 +91,37 @@ def record_reconciliation_result(*, is_balanced: bool) -> None:
         description="Ledger reconciliation checks by outcome.",
     )
     counter.add(1, labels)
+
+
+def record_outbox_event(*, event_type: str, status: str) -> None:
+    """Record outbox publisher event outcome (published, retry, dead_letter)."""
+    meter = get_meter("bankops.messaging")
+    labels = validate_metric_labels({"event_type": event_type, "status": status})
+    counter = meter.create_counter(
+        name="bankops_outbox_events_total",
+        description="Outbox events processed by event type and outcome.",
+    )
+    counter.add(1, labels)
+
+
+def record_dlq_event(*, consumer: str) -> None:
+    """Record routing of an event into the Dead Letter Queue."""
+    meter = get_meter("bankops.messaging")
+    labels = validate_metric_labels({"consumer": consumer})
+    counter = meter.create_counter(
+        name="bankops_dlq_events_total",
+        description="Events routed to Dead Letter Queue by consumer/publisher.",
+    )
+    counter.add(1, labels)
+
+
+def record_projection_lag(*, projection_name: str, lag_seconds: float) -> None:
+    """Record CQRS projection freshness lag in seconds."""
+    meter = get_meter("bankops.cqrs")
+    labels = validate_metric_labels({"projection": projection_name})
+    histogram = meter.create_histogram(
+        name="bankops_projection_lag_seconds",
+        unit="s",
+        description="Observed lag between committed ledger events and CQRS projection.",
+    )
+    histogram.record(max(0.0, lag_seconds), labels)

@@ -62,7 +62,7 @@ jobs:
         run: uv run ruff check .
 
       - name: Mypy strict type checking
-        run: uv run mypy app tests
+        run: uv run mypy app workers tests
 
       - name: Run Alembic migrations from empty DB
         run: uv run alembic upgrade head

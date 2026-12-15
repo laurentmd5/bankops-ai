@@ -75,6 +75,18 @@ class BalanceResponse(BaseModel):
     as_of: str
 
 
+class StatementProjectionResponse(BaseModel):
+    account_id: str
+    currency: str
+    projected_balance: str
+    posted_operations_count: int
+    consistency: str
+    as_of: str | None
+    projection_lag_seconds: float
+    is_stale: bool
+    warning: str
+
+
 class TransferRequest(BaseModel):
     source_account_id: UUID
     destination_account_id: UUID

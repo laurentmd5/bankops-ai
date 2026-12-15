@@ -17,6 +17,8 @@ from app.core.database import Base
 from app.customers.models import Customer  # noqa: F401
 from app.identity.models import User  # noqa: F401
 from app.ledger.models import LedgerEntry  # noqa: F401
+from app.notifications.models import DeadLetterEvent, Notification, ProcessedEvent  # noqa: F401
+from app.read_models.models import AccountStatementProjection  # noqa: F401
 from app.transfers.models import IdempotencyKey, OutboxEvent, Transfer  # noqa: F401
 
 config = context.config

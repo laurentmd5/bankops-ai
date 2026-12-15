@@ -26,6 +26,7 @@ from app.api.schemas import (
     RegisterRequest,
     RegisterResponse,
     ReverseTransferRequest,
+    StatementProjectionResponse,
     TokenResponse,
     TransferRequest,
     TransferResponse,
@@ -36,7 +37,11 @@ from app.core.errors import ResourceNotFoundError
 from app.core.security import TokenClaims, UserRole
 from app.identity.service import authenticate_user, get_customer_by_user_id, register_user
 from app.ledger.service import reconcile_ledger
-from app.read_models.service import get_primary_balance, list_account_transfers
+from app.read_models.service import (
+    get_primary_balance,
+    get_statement_projection,
+    list_account_transfers,
+)
 from app.transfers.service import (
     create_deposit,
     create_transfer,
@@ -157,6 +162,25 @@ async def get_balance(
         actor_role=claims.role,
     )
     return BalanceResponse.model_validate(data)
+
+
+@v1_router.get(
+    "/accounts/{account_id}/statement-projection",
+    response_model=StatementProjectionResponse,
+    tags=["accounts"],
+)
+async def get_projection(
+    account_id: UUID,
+    claims: Annotated[TokenClaims, Depends(get_current_claims)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> StatementProjectionResponse:
+    data = await get_statement_projection(
+        session,
+        account_id=account_id,
+        actor_user_id=claims.sub,
+        actor_role=claims.role,
+    )
+    return StatementProjectionResponse.model_validate(data)
 
 
 @v1_router.get(
