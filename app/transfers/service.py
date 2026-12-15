@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -36,6 +37,12 @@ from app.core.security import UserRole
 from app.customers.models import Customer
 from app.fraud.service import evaluate_transfer_risk
 from app.ledger.service import post_double_entry
+from app.observability.metrics import (
+    record_db_retry,
+    record_idempotency_hit,
+    record_transfer_outcome,
+)
+from app.observability.telemetry import get_tracer, sanitize_span_attributes
 from app.transfers.models import (
     IdempotencyKey,
     IdempotencyStatus,
@@ -85,6 +92,10 @@ async def execute_with_retry[T](
             await session.rollback()
             if not is_transient_pg_error(exc):
                 raise
+            orig = getattr(exc, "orig", exc)
+            sqlstate = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+            reason = "deadlock_40P01" if sqlstate == "40P01" else "serialization_40001"
+            record_db_retry(reason=reason)
             last_error = exc
             if attempt >= cfg.db_max_retries:
                 break
@@ -158,17 +169,20 @@ async def _reserve_idempotency_key(
     existing = (await session.execute(existing_stmt)).scalar_one()
 
     if existing.request_hash != request_hash:
+        record_idempotency_hit(command_type=command_type, result="payload_mismatch")
         raise IdempotencyPayloadMismatchError(
             "Idempotency-Key was already used with a different request payload."
         )
 
     if existing.status == IdempotencyStatus.COMPLETED.value and existing.response_body is not None:
+        record_idempotency_hit(command_type=command_type, result="replayed")
         return None, CommandResult(
             status_code=existing.response_status_code or 201,
             body=existing.response_body,
             replayed=True,
         )
 
+    record_idempotency_hit(command_type=command_type, result="in_progress_conflict")
     raise IdempotencyInProgressError()
 
 
@@ -345,7 +359,46 @@ async def create_transfer(
         await session.commit()
         return CommandResult(status_code=201, body=body, replayed=False)
 
-    return await execute_with_retry(session, _run, settings=cfg)
+    tracer = get_tracer("bankops.transfers")
+    start = time.perf_counter()
+    outcome = "error"
+    with tracer.start_as_current_span("banking.transfer") as span:
+        try:
+            result = await execute_with_retry(session, _run, settings=cfg)
+            outcome = "replayed" if result.replayed else "posted"
+            span.set_attributes(
+                sanitize_span_attributes(
+                    {
+                        "banking.transfer_type": TransferType.TRANSFER.value,
+                        "banking.currency": currency.value,
+                        "banking.idempotency_replayed": result.replayed,
+                        "banking.fraud_rule_version": decision.rule_version,
+                    }
+                )
+            )
+            return result
+        except InsufficientFundsError:
+            outcome = "rejected_insufficient_funds"
+            raise
+        except IdempotencyPayloadMismatchError:
+            outcome = "rejected_idempotency_mismatch"
+            raise
+        except IdempotencyInProgressError:
+            outcome = "rejected_idempotency_in_progress"
+            raise
+        except CurrencyMismatchError:
+            outcome = "rejected_currency_mismatch"
+            raise
+        except InvalidAccountStateError:
+            outcome = "rejected_invalid_state"
+            raise
+        finally:
+            record_transfer_outcome(
+                transfer_type=TransferType.TRANSFER.value,
+                currency=currency.value,
+                outcome=outcome,
+                duration_seconds=time.perf_counter() - start,
+            )
 
 
 async def create_deposit(
@@ -458,7 +511,30 @@ async def create_deposit(
         await session.commit()
         return CommandResult(status_code=201, body=body, replayed=False)
 
-    return await execute_with_retry(session, _run, settings=cfg)
+    tracer = get_tracer("bankops.transfers")
+    start = time.perf_counter()
+    outcome = "error"
+    with tracer.start_as_current_span("banking.deposit") as span:
+        try:
+            result = await execute_with_retry(session, _run, settings=cfg)
+            outcome = "replayed" if result.replayed else "posted"
+            span.set_attributes(
+                sanitize_span_attributes(
+                    {
+                        "banking.transfer_type": TransferType.DEPOSIT.value,
+                        "banking.currency": currency.value,
+                        "banking.idempotency_replayed": result.replayed,
+                    }
+                )
+            )
+            return result
+        finally:
+            record_transfer_outcome(
+                transfer_type=TransferType.DEPOSIT.value,
+                currency=currency.value,
+                outcome=outcome,
+                duration_seconds=time.perf_counter() - start,
+            )
 
 
 async def create_withdrawal(
@@ -574,7 +650,33 @@ async def create_withdrawal(
         await session.commit()
         return CommandResult(status_code=201, body=body, replayed=False)
 
-    return await execute_with_retry(session, _run, settings=cfg)
+    tracer = get_tracer("bankops.transfers")
+    start = time.perf_counter()
+    outcome = "error"
+    with tracer.start_as_current_span("banking.withdrawal") as span:
+        try:
+            result = await execute_with_retry(session, _run, settings=cfg)
+            outcome = "replayed" if result.replayed else "posted"
+            span.set_attributes(
+                sanitize_span_attributes(
+                    {
+                        "banking.transfer_type": TransferType.WITHDRAWAL.value,
+                        "banking.currency": currency.value,
+                        "banking.idempotency_replayed": result.replayed,
+                    }
+                )
+            )
+            return result
+        except InsufficientFundsError:
+            outcome = "rejected_insufficient_funds"
+            raise
+        finally:
+            record_transfer_outcome(
+                transfer_type=TransferType.WITHDRAWAL.value,
+                currency=currency.value,
+                outcome=outcome,
+                duration_seconds=time.perf_counter() - start,
+            )
 
 
 async def reverse_transfer(
@@ -691,4 +793,35 @@ async def reverse_transfer(
         await session.commit()
         return CommandResult(status_code=201, body=body, replayed=False)
 
-    return await execute_with_retry(session, _run, settings=cfg)
+    tracer = get_tracer("bankops.transfers")
+    start = time.perf_counter()
+    outcome = "error"
+    currency_label = "UNKNOWN"
+    with tracer.start_as_current_span("banking.reversal") as span:
+        try:
+            result = await execute_with_retry(session, _run, settings=cfg)
+            outcome = "replayed" if result.replayed else "posted"
+            currency_label = str(result.body.get("currency", "UNKNOWN"))
+            span.set_attributes(
+                sanitize_span_attributes(
+                    {
+                        "banking.transfer_type": TransferType.REVERSAL.value,
+                        "banking.currency": currency_label,
+                        "banking.idempotency_replayed": result.replayed,
+                    }
+                )
+            )
+            return result
+        except InsufficientFundsError:
+            outcome = "rejected_insufficient_funds"
+            raise
+        except InvalidTransferStateError:
+            outcome = "rejected_invalid_state"
+            raise
+        finally:
+            record_transfer_outcome(
+                transfer_type=TransferType.REVERSAL.value,
+                currency=currency_label,
+                outcome=outcome,
+                duration_seconds=time.perf_counter() - start,
+            )

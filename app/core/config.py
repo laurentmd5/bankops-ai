@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = Field(default=5000, ge=500, le=60000)
     db_max_retries: int = Field(default=3, ge=1, le=10)
 
+    otel_service_name: str = "bankops-ai-api"
+    otel_exporter_otlp_endpoint: str | None = Field(
+        default=None,
+        description="Optional OTLP/HTTP endpoint (e.g. local Grafana Alloy). Disabled when unset.",
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

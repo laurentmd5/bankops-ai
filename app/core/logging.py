@@ -20,6 +20,11 @@ SENSITIVE_KEYS = frozenset(
         "access_token",
         "jwt",
         "api_key",
+        "email",
+        "iban",
+        "account_number",
+        "full_name",
+        "bearer",
     }
 )
 
@@ -51,12 +56,17 @@ class JsonFormatter(logging.Formatter):
     """Emit structured JSON log records without sensitive fields."""
 
     def format(self, record: logging.LogRecord) -> str:
+        from app.observability.telemetry import get_active_trace_ids
+
+        trace_id, span_id = get_active_trace_ids()
         payload: dict[str, Any] = {
             "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
             "correlation_id": get_correlation_id(),
+            "trace_id": trace_id,
+            "span_id": span_id,
         }
         extra_fields = getattr(record, "extra_fields", None)
         if isinstance(extra_fields, dict):

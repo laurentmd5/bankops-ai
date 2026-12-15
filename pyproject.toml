@@ -7,6 +7,9 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.14.0",
     "fastapi>=0.115.6",
+    "opentelemetry-api>=1.29.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.29.0",
+    "opentelemetry-sdk>=1.29.0",
     "psycopg[binary]>=3.2.3",
     "pydantic>=2.10.3",
     "pydantic-settings>=2.7.0",
@@ -57,4 +60,5 @@ markers = [
     "property: tests basés sur les propriétés (Hypothesis)",
     "api: tests de contrat HTTPX sur l'API FastAPI",
     "security: tests de sécurité applicative (RBAC, IDOR, auth)",
+    "observability: tests ODD vérifiant traces, métriques, logs et absence de PII",
 ]

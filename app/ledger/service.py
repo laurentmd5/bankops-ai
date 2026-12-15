@@ -14,6 +14,8 @@ from app.accounts.models import Account
 from app.core.errors import AccountingInvariantError
 from app.core.money import STORAGE_QUANT, Currency
 from app.ledger.models import LedgerDirection, LedgerEntry
+from app.observability.metrics import record_reconciliation_result
+from app.observability.telemetry import get_tracer, sanitize_span_attributes
 
 
 @dataclass(frozen=True)
@@ -182,10 +184,23 @@ async def reconcile_ledger(session: AsyncSession) -> ReconciliationReport:
                 )
             )
 
-    return ReconciliationReport(
+    report = ReconciliationReport(
         accounts_checked=len(accounts),
         total_debits_by_currency=total_debits,
         total_credits_by_currency=total_credits,
         unbalanced_currencies=tuple(sorted(unbalanced)),
         discrepancies=tuple(discrepancies),
     )
+    tracer = get_tracer("bankops.ledger")
+    with tracer.start_as_current_span("banking.reconcile_ledger") as span:
+        span.set_attributes(
+            sanitize_span_attributes(
+                {
+                    "banking.accounts_checked": report.accounts_checked,
+                    "banking.reconciliation_balanced": report.is_balanced,
+                    "banking.discrepancy_count": len(report.discrepancies),
+                }
+            )
+        )
+    record_reconciliation_result(is_balanced=report.is_balanced)
+    return report
