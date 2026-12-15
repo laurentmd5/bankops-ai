@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from aiops.agent import AlertEvent, BankOpsSREAgent
+from aiops.correlation import BusinessPriority, classify_business_priority
 from aiops.guardrails import ForbiddenToolError, ReadOnlyToolGuard
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -169,3 +170,92 @@ def test_aiops_k8s_rbac_manifest_enforces_strict_readonly_without_secrets() -> N
     for rule in roles[0]["rules"]:
         assert set(rule["verbs"]).issubset(allowed_verbs)
         assert set(rule["resources"]).isdisjoint(forbidden_resources)
+
+
+@pytest.mark.unit
+def test_aiops_alert_storm_reduces_noise_prioritizes_p1_and_traces_call_chain() -> None:
+    """8 cascading alerts -> 1 correlated P1 incident (-87.5% noise) + call-chain bottleneck."""
+    connectors = _FakeReadOnlyConnectors(
+        metrics={"transfer_p95_ms": 620.0, "db_retries_5m": 18.0, "dlq_events_10m": 2.0},
+        traces=[
+            {
+                "trace_id": "trace-storm-01",
+                "spans": [
+                    {
+                        "span_id": "s1",
+                        "parent_span_id": None,
+                        "service": "contabo-caddy",
+                        "operation": "POST /v1/transfers",
+                        "duration_ms": 640.0,
+                        "status": "ERROR",
+                    },
+                    {
+                        "span_id": "s2",
+                        "parent_span_id": "s1",
+                        "service": "bankops-api",
+                        "operation": "banking.transfer",
+                        "duration_ms": 615.0,
+                        "status": "ERROR",
+                    },
+                    {
+                        "span_id": "s3",
+                        "parent_span_id": "s2",
+                        "service": "postgresql-primary",
+                        "operation": "SELECT accounts FOR UPDATE",
+                        "duration_ms": 590.0,
+                        "status": "ERROR",
+                    },
+                ],
+            }
+        ],
+        deployments=["bankops-api:sha-73404b9 deployed 12m ago"],
+    )
+    storm = [
+        AlertEvent("BankOpsHomeLabUnavailable", "warning", "2026-12-15T15:50:00Z", "homelab-minio"),
+        AlertEvent("BankOpsCQRSProjectionLagHigh", "warning", "2026-12-15T15:50:02Z"),
+        AlertEvent("BankOpsOutboxBacklogOrDLQ", "warning", "2026-12-15T15:50:03Z"),
+        AlertEvent("BankOpsHighTransferLatencyP95", "warning", "2026-12-15T15:50:04Z"),
+        AlertEvent("BankOpsHigh5xxErrorRate", "critical", "2026-12-15T15:50:05Z"),
+        AlertEvent("BankOpsHighTransferLatencyP95", "warning", "2026-12-15T15:50:06Z"),
+        AlertEvent("BankOpsCQRSProjectionLagHigh", "warning", "2026-12-15T15:50:07Z"),
+        AlertEvent("BankOpsOutboxBacklogOrDLQ", "warning", "2026-12-15T15:50:08Z"),
+    ]
+
+    agent = BankOpsSREAgent(connectors=connectors)
+    report = agent.investigate_alert_storm(storm)
+
+    assert report.business_priority == BusinessPriority.P1_TRANSFER_IMPACT
+    assert report.grouped_alert_count == 8
+    assert report.noise_reduction_percent == 87.5
+    assert report.call_chain_bottleneck is not None
+    assert report.call_chain_bottleneck.service == "postgresql-primary"
+    assert report.call_chain_bottleneck.operation == "SELECT accounts FOR UPDATE"
+    assert report.call_chain_bottleneck.call_path == (
+        "contabo-caddy:POST /v1/transfers",
+        "bankops-api:banking.transfer",
+        "postgresql-primary:SELECT accounts FOR UPDATE",
+    )
+    assert "[P1]" in report.slack_executive_summary
+    assert "8 alert(s)" in report.slack_executive_summary
+    assert "postgresql-primary:SELECT accounts FOR UPDATE" in report.slack_executive_summary
+    assert "unconfirmed" in report.slack_executive_summary
+
+
+@pytest.mark.unit
+def test_aiops_business_priority_tiers_distinguish_ledger_transfers_async_and_homelab() -> None:
+    assert (
+        classify_business_priority("BankOpsAccountingInvariantViolation")
+        == BusinessPriority.P0_LEDGER_INTEGRITY
+    )
+    assert (
+        classify_business_priority("BankOpsHigh5xxErrorRate")
+        == BusinessPriority.P1_TRANSFER_IMPACT
+    )
+    assert (
+        classify_business_priority("BankOpsCQRSProjectionLagHigh")
+        == BusinessPriority.P2_ASYNC_DEGRADED
+    )
+    assert (
+        classify_business_priority("BankOpsHomeLabUnavailable", service="homelab-analytics")
+        == BusinessPriority.P3_NON_CRITICAL
+    )
