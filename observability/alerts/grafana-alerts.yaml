@@ -1,0 +1,86 @@
+# Grafana Alerting Rules — Direct Grafana -> Slack (strictly independent from AIOps Agent)
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: bankops-symptomatic-alerts
+    folder: BankOps AI
+    interval: 1m
+    rules:
+      - uid: bankops-accounting-invariant
+        title: BankOpsAccountingInvariantViolation
+        condition: C
+        for: 0m
+        labels:
+          severity: critical
+          team: bankops-sre
+          route: slack-bankops-alerts
+        annotations:
+          summary: "CRITICAL: Accounting reconciliation discrepancy detected"
+          runbook_url: "docs/runbooks/RB-003-accounting-reconciliation-discrepancy.md"
+        expr: "increase(bankops_reconciliation_discrepancies_total{result=\"unbalanced\"}[5m]) > 0"
+
+      - uid: bankops-high-5xx
+        title: BankOpsHigh5xxErrorRate
+        condition: C
+        for: 5m
+        labels:
+          severity: critical
+          team: bankops-sre
+          route: slack-bankops-alerts
+        annotations:
+          summary: "API 5xx error rate exceeds 1% SLO threshold for 5m"
+          runbook_url: "docs/runbooks/RB-001-high-latency-or-db-contention.md"
+        expr: |
+          (
+            sum(rate(bankops_http_requests_total{status_class="5xx"}[5m]))
+            /
+            clamp_min(sum(rate(bankops_http_requests_total[5m])), 1e-9)
+          ) > 0.01
+
+      - uid: bankops-high-latency-p95
+        title: BankOpsHighTransferLatencyP95
+        condition: C
+        for: 5m
+        labels:
+          severity: warning
+          team: bankops-sre
+          route: slack-bankops-alerts
+        annotations:
+          summary: "Transfer P95 latency exceeds 300ms SLO target"
+          runbook_url: "docs/runbooks/RB-001-high-latency-or-db-contention.md"
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(bankops_transfer_duration_seconds_bucket{transfer_type="TRANSFER"}[5m]))
+          ) > 0.300
+
+      - uid: bankops-dlq-growth
+        title: BankOpsOutboxBacklogOrDLQ
+        condition: C
+        for: 2m
+        labels:
+          severity: warning
+          team: bankops-sre
+          route: slack-bankops-alerts
+        annotations:
+          summary: "Outbox events routed to Dead Letter Queue"
+          runbook_url: "docs/runbooks/RB-002-outbox-backlog-and-dlq-replay.md"
+        expr: "increase(bankops_dlq_events_total[10m]) > 0"
+
+      - uid: bankops-cqrs-lag
+        title: BankOpsCQRSProjectionLagHigh
+        condition: C
+        for: 5m
+        labels:
+          severity: warning
+          team: bankops-sre
+          route: slack-bankops-alerts
+        annotations:
+          summary: "CQRS statement projection lag P95 exceeds 15s"
+          runbook_url: "docs/runbooks/RB-002-outbox-backlog-and-dlq-replay.md"
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(bankops_projection_lag_seconds_bucket{projection="account_statement"}[5m]))
+          ) > 15

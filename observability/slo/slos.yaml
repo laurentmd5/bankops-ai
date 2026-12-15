@@ -1,0 +1,49 @@
+# BankOps AI — SLI / SLO & Error Budget Specification (Laboratory Targets)
+# Note: Values are initial educational targets to be calibrated against measured capacity.
+# Accounting integrity (double-entry balance) is an ABSOLUTE INVARIANT, never an error-budgeted SLO.
+
+service: bankops-ai-api
+window: 30d
+
+invariants:
+  - name: accounting_double_entry_integrity
+    description: "SUM(DEBIT) == SUM(CREDIT) per currency and materialized balances == ledger sums."
+    target: 100.0
+    error_budget_allowed: false
+    alert_severity: critical
+
+slos:
+  - name: api_availability
+    description: "Ratio of non-5xx responses on eligible API endpoints."
+    target_percent: 99.5
+    error_budget_minutes_30d: 216
+    sli_promql: |
+      sum(rate(bankops_http_requests_total{status_class!="5xx"}[5m]))
+      /
+      sum(rate(bankops_http_requests_total[5m]))
+
+  - name: transfer_latency_p95
+    description: "95th percentile latency for POST /v1/transfers under nominal load."
+    target_seconds: 0.300
+    sli_promql: |
+      histogram_quantile(
+        0.95,
+        sum by (le) (rate(bankops_transfer_duration_seconds_bucket{transfer_type="TRANSFER"}[5m]))
+      )
+
+  - name: api_server_error_rate
+    description: "Server 5xx error ratio across API endpoints (excludes 4xx business rejections)."
+    max_error_ratio_percent: 1.0
+    sli_promql: |
+      sum(rate(bankops_http_requests_total{status_class="5xx"}[5m]))
+      /
+      sum(rate(bankops_http_requests_total[5m]))
+
+  - name: cqrs_projection_freshness
+    description: "95th percentile lag between committed ledger events and CQRS statement projection."
+    target_seconds: 15.0
+    sli_promql: |
+      histogram_quantile(
+        0.95,
+        sum by (le) (rate(bankops_projection_lag_seconds_bucket{projection="account_statement"}[5m]))
+      )

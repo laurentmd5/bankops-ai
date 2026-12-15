@@ -1,0 +1,91 @@
+{
+  "uid": "bankops-ai-overview",
+  "title": "BankOps AI — Banking Core, SLO & Async Overview",
+  "tags": ["bankops", "fintech", "odd", "slo"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP Requests Rate by Status Class",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (status_class) (rate(bankops_http_requests_total[5m]))",
+          "legendFormat": "{{status_class}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Transfer Latency P95 (SLO < 300ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bankops_transfer_duration_seconds_bucket{transfer_type=\"TRANSFER\"}[5m])))",
+          "legendFormat": "P95 transfer latency (s)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Financial Operations by Outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum by (outcome, currency) (rate(bankops_transfers_total[5m]))",
+          "legendFormat": "{{outcome}} ({{currency}})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Idempotency Hits & PostgreSQL Retries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum by (result) (rate(bankops_idempotency_hits_total[5m]))",
+          "legendFormat": "idem:{{result}}"
+        },
+        {
+          "expr": "sum by (reason) (rate(bankops_db_retries_total[5m]))",
+          "legendFormat": "db_retry:{{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Outbox Events, DLQ & CQRS Projection Lag P95",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum by (status) (rate(bankops_outbox_events_total[5m]))",
+          "legendFormat": "outbox:{{status}}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bankops_projection_lag_seconds_bucket[5m])))",
+          "legendFormat": "cqrs_lag_p95_s"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Ledger Reconciliation Discrepancies (Must be 0)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum(increase(bankops_reconciliation_discrepancies_total{result=\"unbalanced\"}[24h])) or vector(0)",
+          "legendFormat": "Unbalanced Checks (24h)"
+        }
+      ]
+    }
+  ]
+}

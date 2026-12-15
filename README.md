@@ -28,6 +28,9 @@
 | [Observability Design Spec — ODD (Lot 3)](docs/observability/odd-design-spec.md) | Catalogue métriques/traces/logs OpenTelemetry, cardinalité et politique anti-PII |
 | [Guide Async, Transactional Outbox & CQRS (Lot 4)](docs/architecture/async-outbox-cqrs-guide.md) | Outbox `SKIP LOCKED`, consumers idempotents, DLQ, lag CQRS et cas FIN-013..FIN-015 |
 | [Politique DevSecOps & Triage (Lot 5)](docs/security/devsecops-policy.md) | Dockerfile non-root, Gitleaks, Bandit, pip-audit, Trivy, SBOM Syft et publication GHCR |
+| [SLO, Alertes Grafana, Dashboards & Alloy](observability/slo/slos.yaml) | SLI/SLO (99,5 %, P95 < 300 ms, 5xx < 1 %), alertes Slack indépendantes, config Alloy anti-PII |
+| [Suite Performance k6](k6/load.js) | Profils `smoke`, `load`, `stress`, `spike`, `soak` alignés sur les SLO |
+| [Runbooks SRE & Postmortem](docs/runbooks/RB-001-high-latency-or-db-contention.md) | Procédures d'incident (`RB-001` à `RB-004`) et modèle de postmortem sans blâme |
 | [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-009 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD) |
 | [Threat Model](docs/threat-model/threat-model.md) | Analyse STRIDE, menaces fintech/ledger, AIOps/prompt injection et frontières de confiance |
 | [Backlog ordonné (Lots 0 à 11)](docs/backlog.md) | Plan de réalisation incrémental, dépendances, critères de sortie et tests associés |
@@ -106,8 +109,8 @@ uv run uvicorn app.main:app --reload
 | **Lot 2** | QA bancaire avancé (FIN-003, FIN-005, FIN-007, FIN-008, Hypothesis, contrats) | Validé (46/46 CI PostgreSQL 16 vert) |
 | **Lot 3** | Observability-Driven Development (ODD) local (OpenTelemetry, tests signaux) | Validé (51/51 CI PostgreSQL 16 vert) |
 | **Lot 4** | Async & CQRS (Outbox publisher, consumers idempotents, lag, FIN-013..015) | Validé (54/54 CI PostgreSQL 16 vert) |
-| **Lot 5** | Containerisation non-root & CI DevSecOps (Gitleaks, Bandit, pip-audit, Trivy, Syft, GHCR) | Implémenté (CI DevSecOps en cours) |
-| **Lot 6–7** | Cloud hybride (Terraform, Ansible, Contabo, AWS K3s, WireGuard, Argo CD, HomeLab) | À faire |
-| **Lot 8–9** | Grafana Cloud, Alloy, SLO, Alertes Slack, k6, Pyroscope, Game Days | À faire |
+| **Lot 5** | Containerisation non-root & CI DevSecOps (Gitleaks, Bandit, pip-audit, Trivy, Syft, GHCR) | Validé (CVE OS & pip corrigées) |
+| **Lot 6–7** | Cloud hybride (Terraform, Ansible, Contabo, AWS K3s, WireGuard, Argo CD, HomeLab) | À faire (`bankops-ai-infrastructure`) |
+| **Lot 8–9** | Configs Grafana/Alloy/SLO/Slack, suite `k6` & Runbooks SRE | Configs, `k6` & runbooks versionnés et testés (déploiement cloud au Lot 6–8) |
 | **Lot 10** | BankOps SRE Agent (AIOps strictement read-only) | À faire |
 | **Lot 11** | Parcours formation YouTube en français (14 épisodes reproductibles) | À faire |

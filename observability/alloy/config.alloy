@@ -1,0 +1,65 @@
+// Grafana Alloy configuration for BankOps AI (ADR-009)
+// Receives OTLP from BankOps API/Workers, scrubs PII/secrets, and exports via TLS to Grafana Cloud.
+// All credentials are injected via environment variables — NEVER commit real tokens.
+
+otelcol.receiver.otlp "bankops" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    metrics = [otelcol.processor.attributes.scrub_pii.input]
+    logs    = [otelcol.processor.attributes.scrub_pii.input]
+    traces  = [otelcol.processor.attributes.scrub_pii.input]
+  }
+}
+
+otelcol.processor.attributes "scrub_pii" {
+  action {
+    key    = "authorization"
+    action = "delete"
+  }
+  action {
+    key    = "password"
+    action = "delete"
+  }
+  action {
+    key    = "email"
+    action = "delete"
+  }
+  action {
+    key    = "iban"
+    action = "delete"
+  }
+  action {
+    key    = "token"
+    action = "delete"
+  }
+  output {
+    metrics = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+    traces  = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    metrics = [otelcol.exporter.otlphttp.grafana_cloud.input]
+    logs    = [otelcol.exporter.otlphttp.grafana_cloud.input]
+    traces  = [otelcol.exporter.otlphttp.grafana_cloud.input]
+  }
+}
+
+otelcol.auth.basic "grafana_cloud" {
+  username = env("GRAFANA_CLOUD_INSTANCE_ID")
+  password = env("GRAFANA_CLOUD_OTLP_TOKEN")
+}
+
+otelcol.exporter.otlphttp "grafana_cloud" {
+  client {
+    endpoint = env("GRAFANA_CLOUD_OTLP_ENDPOINT")
+    auth     = otelcol.auth.basic.grafana_cloud.handler
+  }
+}
