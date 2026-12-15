@@ -1,0 +1,35 @@
+# Kubernetes RBAC for BankOps SRE Agent — STRICTLY READ-ONLY (TM-10)
+# Grants ONLY get/list/watch on non-sensitive workload resources.
+# Explicitly omits: secrets, pods/exec, pods/attach, create, update, patch, delete.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bankops-sre-agent
+  namespace: bankops
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: bankops-sre-agent-readonly
+  namespace: bankops
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "events", "services", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bankops-sre-agent-readonly-binding
+  namespace: bankops
+subjects:
+  - kind: ServiceAccount
+    name: bankops-sre-agent
+    namespace: bankops
+roleRef:
+  kind: Role
+  name: bankops-sre-agent-readonly
+  apiGroup: rbac.authorization.k8s.io

@@ -31,6 +31,7 @@
 | [SLO, Alertes Grafana, Dashboards & Alloy](observability/slo/slos.yaml) | SLI/SLO (99,5 %, P95 < 300 ms, 5xx < 1 %), alertes Slack indépendantes, config Alloy anti-PII |
 | [Suite Performance k6](k6/load.js) | Profils `smoke`, `load`, `stress`, `spike`, `soak` alignés sur les SLO |
 | [Runbooks SRE & Postmortem](docs/runbooks/RB-001-high-latency-or-db-contention.md) | Procédures d'incident (`RB-001` à `RB-004`) et modèle de postmortem sans blâme |
+| [BankOps SRE Agent — AIOps Read-Only (Lot 10)](docs/aiops/sre-agent-design.md) | Allowlist read-only, RBAC K8s minimal, défense prompt injection (`TM-09`/`TM-10`) |
 | [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-009 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD) |
 | [Threat Model](docs/threat-model/threat-model.md) | Analyse STRIDE, menaces fintech/ledger, AIOps/prompt injection et frontières de confiance |
 | [Backlog ordonné (Lots 0 à 11)](docs/backlog.md) | Plan de réalisation incrémental, dépendances, critères de sortie et tests associés |
@@ -112,5 +113,5 @@ uv run uvicorn app.main:app --reload
 | **Lot 5** | Containerisation non-root & CI DevSecOps (Gitleaks, Bandit, pip-audit, Trivy, Syft, GHCR) | Validé (CVE OS & pip corrigées) |
 | **Lot 6–7** | Cloud hybride (Terraform, Ansible, Contabo, AWS K3s, WireGuard, Argo CD, HomeLab) | À faire (`bankops-ai-infrastructure`) |
 | **Lot 8–9** | Configs Grafana/Alloy/SLO/Slack, suite `k6` & Runbooks SRE | Configs, `k6` & runbooks versionnés et testés (déploiement cloud au Lot 6–8) |
-| **Lot 10** | BankOps SRE Agent (AIOps strictement read-only) | À faire |
+| **Lot 10** | BankOps SRE Agent (AIOps strictement read-only) | Implémenté & évalué (allowlist, RBAC K8s, anti prompt-injection) |
 | **Lot 11** | Parcours formation YouTube en français (14 épisodes reproductibles) | À faire |
