@@ -24,6 +24,7 @@
 | [Rapport d'audit initial (Lot 0)](docs/audit-report.md) | État du dépôt, outillage, risques, hypothèses et estimations |
 | [Diagrammes C4 & Séquences](docs/architecture/c4-and-sequences.md) | C4 niveaux 1–3 + séquences transfert nominal, retry idempotent, rollback et Outbox |
 | [Guide technique Lot 1 — Banking Core](docs/architecture/banking-core-guide.md) | Modèle de données (ER), contraintes/triggers PostgreSQL, contrats API v1 et invariants |
+| [Stratégie QA Bancaire Avancé (Lot 2)](docs/qa/lot-2-qa-strategy.md) | Matrice FIN-001..FIN-012, concurrence PostgreSQL, Hypothesis, contrats HTTPX & sécurité |
 | [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-009 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD) |
 | [Threat Model](docs/threat-model/threat-model.md) | Analyse STRIDE, menaces fintech/ledger, AIOps/prompt injection et frontières de confiance |
 | [Backlog ordonné (Lots 0 à 11)](docs/backlog.md) | Plan de réalisation incrémental, dépendances, critères de sortie et tests associés |
@@ -98,8 +99,8 @@ uv run uvicorn app.main:app --reload
 | Lot | Périmètre | Statut |
 |---|---|---|
 | **Lot 0** | Discovery, Audit, C4, ADR-001..009, Threat Model, Backlog | Validé |
-| **Lot 1** | Banking Core & Ledger (FastAPI, PostgreSQL, Alembic, triggers, CI) | Implémenté (tests unitaires verts en local ; CI PG à valider sur GitHub) |
-| **Lot 2** | QA bancaire avancé (FIN-003, FIN-005, FIN-007, FIN-008, Hypothesis, contrats) | Prochaine étape |
+| **Lot 1** | Banking Core & Ledger (FastAPI, PostgreSQL, Alembic, triggers, CI) | Validé (CI PostgreSQL 16 vert) |
+| **Lot 2** | QA bancaire avancé (FIN-003, FIN-005, FIN-007, FIN-008, Hypothesis, contrats) | Implémenté (tests unitaires verts ; CI PostgreSQL en cours) |
 | **Lot 3** | Observability-Driven Development (ODD) local (OpenTelemetry, tests signaux) | À faire |
 | **Lot 4** | Async & CQRS (Outbox publisher, consumers idempotents, lag, FIN-013..015) | À faire |
 | **Lot 5** | Containerisation non-root & CI DevSecOps (Gitleaks, Semgrep, Trivy, Syft, GHCR) | À faire |

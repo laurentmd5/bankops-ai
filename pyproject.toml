@@ -53,4 +53,8 @@ markers = [
     "unit: tests unitaires rapides sans dépendance externe",
     "integration: tests nécessitant une instance PostgreSQL réelle",
     "banking_invariants: tests des invariants comptables et cas FIN-xxx",
+    "concurrency: tests de concurrence réelle sur PostgreSQL",
+    "property: tests basés sur les propriétés (Hypothesis)",
+    "api: tests de contrat HTTPX sur l'API FastAPI",
+    "security: tests de sécurité applicative (RBAC, IDOR, auth)",
 ]
