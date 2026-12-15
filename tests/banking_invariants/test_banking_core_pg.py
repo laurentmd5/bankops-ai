@@ -114,33 +114,37 @@ async def test_fin_002_sequential_idempotency_and_fin_004_payload_mismatch(
     acct_b = await create_customer_account(
         db_session, actor_user_id=user_b.id, customer_id=cust_b.id, currency=Currency.EUR
     )
+    user_a_id = user_a.id
+    acct_a_id = acct_a.id
+    acct_b_id = acct_b.id
+
     await create_deposit(
         db_session,
-        actor_user_id=user_a.id,
+        actor_user_id=user_a_id,
         actor_role=UserRole.CUSTOMER,
         idempotency_key="dep-idem",
-        account_id=acct_a.id,
+        account_id=acct_a_id,
         raw_amount="200.00",
         currency=Currency.EUR,
     )
 
     first = await create_transfer(
         db_session,
-        actor_user_id=user_a.id,
+        actor_user_id=user_a_id,
         actor_role=UserRole.CUSTOMER,
         idempotency_key="same-key-001",
-        source_account_id=acct_a.id,
-        destination_account_id=acct_b.id,
+        source_account_id=acct_a_id,
+        destination_account_id=acct_b_id,
         raw_amount="50.00",
         currency=Currency.EUR,
     )
     second = await create_transfer(
         db_session,
-        actor_user_id=user_a.id,
+        actor_user_id=user_a_id,
         actor_role=UserRole.CUSTOMER,
         idempotency_key="same-key-001",
-        source_account_id=acct_a.id,
-        destination_account_id=acct_b.id,
+        source_account_id=acct_a_id,
+        destination_account_id=acct_b_id,
         raw_amount="50.00",
         currency=Currency.EUR,
     )
@@ -150,11 +154,11 @@ async def test_fin_002_sequential_idempotency_and_fin_004_payload_mismatch(
     with pytest.raises(IdempotencyPayloadMismatchError):
         await create_transfer(
             db_session,
-            actor_user_id=user_a.id,
+            actor_user_id=user_a_id,
             actor_role=UserRole.CUSTOMER,
             idempotency_key="same-key-001",
-            source_account_id=acct_a.id,
-            destination_account_id=acct_b.id,
+            source_account_id=acct_a_id,
+            destination_account_id=acct_b_id,
             raw_amount="75.00",
             currency=Currency.EUR,
         )
@@ -256,13 +260,19 @@ async def test_fin_010_frozen_account_currency_mismatch_and_idor(
     acct_b_eur = await create_customer_account(
         db_session, actor_user_id=user_b.id, customer_id=cust_b.id, currency=Currency.EUR
     )
+    admin_id = admin.id
+    user_a_id = user_a.id
+    user_b_id = user_b.id
+    acct_a_eur_id = acct_a_eur.id
+    acct_b_usd_id = acct_b_usd.id
+    acct_b_eur_id = acct_b_eur.id
 
     await create_deposit(
         db_session,
-        actor_user_id=user_a.id,
+        actor_user_id=user_a_id,
         actor_role=UserRole.CUSTOMER,
         idempotency_key="dep-a10",
-        account_id=acct_a_eur.id,
+        account_id=acct_a_eur_id,
         raw_amount="100.00",
         currency=Currency.EUR,
     )
@@ -271,11 +281,11 @@ async def test_fin_010_frozen_account_currency_mismatch_and_idor(
     with pytest.raises(CurrencyMismatchError):
         await create_transfer(
             db_session,
-            actor_user_id=user_a.id,
+            actor_user_id=user_a_id,
             actor_role=UserRole.CUSTOMER,
             idempotency_key="trf-curr-mismatch",
-            source_account_id=acct_a_eur.id,
-            destination_account_id=acct_b_usd.id,
+            source_account_id=acct_a_eur_id,
+            destination_account_id=acct_b_usd_id,
             raw_amount="10.00",
             currency=Currency.EUR,
         )
@@ -284,11 +294,11 @@ async def test_fin_010_frozen_account_currency_mismatch_and_idor(
     with pytest.raises(ResourceNotFoundError):
         await create_transfer(
             db_session,
-            actor_user_id=user_b.id,
+            actor_user_id=user_b_id,
             actor_role=UserRole.CUSTOMER,
             idempotency_key="trf-idor",
-            source_account_id=acct_a_eur.id,
-            destination_account_id=acct_b_eur.id,
+            source_account_id=acct_a_eur_id,
+            destination_account_id=acct_b_eur_id,
             raw_amount="10.00",
             currency=Currency.EUR,
         )
@@ -297,11 +307,11 @@ async def test_fin_010_frozen_account_currency_mismatch_and_idor(
     with pytest.raises(InsufficientFundsError):
         await create_transfer(
             db_session,
-            actor_user_id=user_a.id,
+            actor_user_id=user_a_id,
             actor_role=UserRole.CUSTOMER,
             idempotency_key="trf-nsf",
-            source_account_id=acct_a_eur.id,
-            destination_account_id=acct_b_eur.id,
+            source_account_id=acct_a_eur_id,
+            destination_account_id=acct_b_eur_id,
             raw_amount="999.00",
             currency=Currency.EUR,
         )
@@ -309,19 +319,19 @@ async def test_fin_010_frozen_account_currency_mismatch_and_idor(
     # Frozen destination account
     await update_account_status(
         db_session,
-        account_id=acct_b_eur.id,
+        account_id=acct_b_eur_id,
         new_status=AccountStatus.FROZEN,
-        actor_user_id=admin.id,
+        actor_user_id=admin_id,
         actor_role=UserRole.ADMIN,
     )
     with pytest.raises(InvalidAccountStateError):
         await create_transfer(
             db_session,
-            actor_user_id=user_a.id,
+            actor_user_id=user_a_id,
             actor_role=UserRole.CUSTOMER,
             idempotency_key="trf-frozen",
-            source_account_id=acct_a_eur.id,
-            destination_account_id=acct_b_eur.id,
+            source_account_id=acct_a_eur_id,
+            destination_account_id=acct_b_eur_id,
             raw_amount="10.00",
             currency=Currency.EUR,
         )
