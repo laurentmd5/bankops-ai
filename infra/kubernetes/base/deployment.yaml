@@ -26,14 +26,11 @@ spec:
       containers:
         - name: bankops-api
           image: ghcr.io/laurentmd5/bankops-ai:sha-05e81ea
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8000
               protocol: TCP
-          envFrom:
-            - secretRef:
-                name: bankops-api-secrets
           env:
             - name: APP_ENV
               value: "demo"
@@ -69,7 +66,14 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: api-secrets
+              mountPath: /run/secrets/bankops
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: api-secrets
+          secret:
+            secretName: bankops-api-secrets
+            defaultMode: 0400
