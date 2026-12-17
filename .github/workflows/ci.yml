@@ -99,6 +99,14 @@ jobs:
           uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt -o /tmp/prod-requirements.txt
           uvx pip-audit -r /tmp/prod-requirements.txt --strict --no-deps --disable-pip
 
+      - name: IaC security scan (Checkov on Terraform & Kubernetes)
+        run: >-
+          docker run --rm -v "${{ github.workspace }}:/workspace"
+          bridgecrew/checkov:3.2.369
+          --config-file /workspace/infra/.checkov.yaml
+          -d /workspace/infra/terraform
+          -d /workspace/infra/kubernetes
+
   container-build-scan-sbom:
     name: Container Build, Trivy Scan, Syft SBOM & GHCR Publish
     runs-on: ubuntu-latest

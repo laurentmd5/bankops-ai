@@ -1,0 +1,24 @@
+# BankOps AI — Contabo Edge Caddy Reverse Proxy (10.20.0.1 -> WireGuard -> AWS K3s 10.20.0.2)
+# Public HTTPS only; PostgreSQL, Redis, MCP Server, and internal metrics are NEVER exposed here.
+
+{$BANKOPS_PUBLIC_DOMAIN:api.bankops-demo.example.com} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		X-BankOps-Simulator "educational-only"
+		-Server
+	}
+
+	# Block direct public access to internal metrics or MCP endpoints
+	@blocked path /metrics* /mcp*
+	respond @blocked 403
+
+	reverse_proxy 10.20.0.2:30080 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Real-IP {remote_host}
+	}
+}

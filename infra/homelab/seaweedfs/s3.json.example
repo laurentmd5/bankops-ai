@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "bankops-backup-writer",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_VAULT_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_VAULT_SECRET_KEY"
+        }
+      ],
+      "actions": ["Read", "Write", "List"]
+    }
+  ]
+}

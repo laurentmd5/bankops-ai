@@ -1,0 +1,16 @@
+# Checkov IaC Policy for BankOps AI (Lots 6 & 7)
+# Scans infra/terraform and infra/kubernetes; documented lab-scope skips only.
+compact: true
+quiet: true
+framework:
+  - terraform
+  - kubernetes
+skip-check:
+  # Lab uses immutable sha-<commit> tags from GHCR (full digest pinned during release promotion)
+  - CKV_K8S_43
+  # Single-node K3s EC2 lab does not attach an EC2 IAM instance profile by default
+  - CKV_AWS_126
+  # Lab EC2 instance uses KMS-encrypted EBS without AWS Backup vault subscription
+  - CKV2_AWS_41
+  # Security group egress HTTPS 443 to 0.0.0.0/0 is required for GHCR & Grafana Cloud OTLP
+  - CKV_AWS_382

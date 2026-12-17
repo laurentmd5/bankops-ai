@@ -1,0 +1,24 @@
+# WireGuard template managed by Ansible (private keys MUST come from Ansible Vault)
+[Interface]
+Address = {{ wg_ip }}
+ListenPort = {{ wireguard_port }}
+PrivateKey = {{ vault_wireguard_private_key }}
+
+{% if wg_role == "hub" %}
+# Contabo Hub (10.20.0.1) -> AWS K3s Core (10.20.0.2)
+[Peer]
+PublicKey = {{ vault_aws_wg_public_key }}
+AllowedIPs = 10.20.0.2/32
+
+# Contabo Hub (10.20.0.1) -> HomeLab VM (10.20.0.3, NAT initiator)
+[Peer]
+PublicKey = {{ vault_homelab_wg_public_key }}
+AllowedIPs = 10.20.0.3/32
+{% else %}
+# Peer -> Contabo Hub (10.20.0.1)
+[Peer]
+PublicKey = {{ vault_contabo_wg_public_key }}
+Endpoint = {{ contabo_public_endpoint }}:{{ wireguard_port }}
+AllowedIPs = {{ wireguard_network_cidr }}
+PersistentKeepalive = 25
+{% endif %}

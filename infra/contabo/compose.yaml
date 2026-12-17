@@ -1,0 +1,35 @@
+# Contabo VPS Edge Stack (10.20.0.1) — Reverse Proxy + Telemetry Collector
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: bankops-contabo-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      BANKOPS_PUBLIC_DOMAIN: ${BANKOPS_PUBLIC_DOMAIN:-api.bankops-demo.example.com}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+
+  alloy:
+    image: grafana/alloy:v1.7.5
+    container_name: bankops-contabo-alloy
+    restart: unless-stopped
+    command: ["run", "/etc/alloy/config.alloy"]
+    environment:
+      GRAFANA_CLOUD_INSTANCE_ID: ${GRAFANA_CLOUD_INSTANCE_ID:?set in .env}
+      GRAFANA_CLOUD_OTLP_TOKEN: ${GRAFANA_CLOUD_OTLP_TOKEN:?set in .env}
+      GRAFANA_CLOUD_OTLP_ENDPOINT: ${GRAFANA_CLOUD_OTLP_ENDPOINT:?set in .env}
+    volumes:
+      - ../../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  caddy_data:
+  caddy_config:

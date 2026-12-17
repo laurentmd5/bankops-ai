@@ -1,0 +1,50 @@
+---
+# BankOps AI Hybrid Provisioning Playbook (ADR-008)
+# Configures OS hardening + WireGuard 10.20.0.0/24 across 3 sites,
+# and installs single-node K3s ONLY on AWS EC2 (never stretched across sites).
+
+- name: Harden OS and configure WireGuard private mesh (10.20.0.0/24)
+  hosts: all
+  become: true
+  tasks:
+    - name: Install baseline security & WireGuard packages
+      ansible.builtin.apt:
+        name:
+          - ufw
+          - fail2ban
+          - wireguard
+          - unattended-upgrades
+        state: present
+        update_cache: true
+
+    - name: Enable IPv4 forwarding on Contabo WireGuard hub only
+      ansible.posix.sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        state: present
+        reload: true
+      when: wg_role == "hub"
+
+    - name: Deploy WireGuard interface configuration (keys injected via Ansible Vault)
+      ansible.builtin.template:
+        src: ../roles/wireguard/templates/wg0.conf.j2
+        dest: /etc/wireguard/wg0.conf
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Enable and start wg-quick@wg0
+      ansible.builtin.systemd:
+        name: wg-quick@wg0
+        enabled: true
+        state: started
+
+- name: Install single-node K3s on AWS EC2 core only
+  hosts: aws_k3s
+  become: true
+  tasks:
+    - name: Install K3s bound to private WireGuard/VPC interface (no public 6443 exposure)
+      ansible.builtin.shell: |
+        curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --node-ip=10.20.0.2 --flannel-iface=wg0 --write-kubeconfig-mode=0600" sh -
+      args:
+        creates: /usr/local/bin/k3s

@@ -33,7 +33,7 @@
 | [Runbooks SRE & Postmortem](docs/runbooks/RB-001-high-latency-or-db-contention.md) | Procédures d'incident (`RB-001` à `RB-004`) et modèle de postmortem sans blâme |
 | [BankOps SRE Agent — AIOps Read-Only (Lot 10)](docs/aiops/sre-agent-design.md) | Allowlist read-only, corrélation alert storm, priorisation `P0`–`P3`, call-chain RCA, RBAC K8s |
 | [BankOps MCP Server (ADR-010)](mcp_server/server.py) | Passerelle MCP Python read-only (Tools Banking/SRE agrégés, Resources Runbooks/ADR, anti path-traversal & anti-PII) |
-| [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-010 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD, MCP) |
+| [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-011 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD, MCP, SeaweedFS) |
 | [Threat Model](docs/threat-model/threat-model.md) | Analyse STRIDE, menaces fintech/ledger, AIOps/prompt injection et frontières de confiance |
 | [Backlog ordonné (Lots 0 à 11)](docs/backlog.md) | Plan de réalisation incrémental, dépendances, critères de sortie et tests associés |
 
@@ -112,7 +112,7 @@ uv run uvicorn app.main:app --reload
 | **Lot 3** | Observability-Driven Development (ODD) local (OpenTelemetry, tests signaux) | Validé (51/51 CI PostgreSQL 16 vert) |
 | **Lot 4** | Async & CQRS (Outbox publisher, consumers idempotents, lag, FIN-013..015) | Validé (54/54 CI PostgreSQL 16 vert) |
 | **Lot 5** | Containerisation non-root & CI DevSecOps (Gitleaks, Bandit, pip-audit, Trivy, Syft, GHCR) | Validé (CVE OS & pip corrigées) |
-| **Lot 6–7** | Cloud hybride (Terraform, Ansible, Contabo, AWS K3s, WireGuard, Argo CD, HomeLab) | À faire (`bankops-ai-infrastructure`) |
+| **Lot 6–7** | Cloud hybride & GitOps (`infra/` : Terraform AWS, Ansible/WireGuard, Contabo Caddy, HomeLab SeaweedFS, K3s Kustomize, Argo CD, Checkov CI) | Implémenté (IaC seul, aucun `terraform apply` ni dépense cloud) |
 | **Lot 8–9** | Configs Grafana/Alloy/SLO/Slack, suite `k6` & Runbooks SRE | Configs, `k6` & runbooks versionnés et testés (déploiement cloud au Lot 6–8) |
 | **Lot 10** | BankOps SRE Agent (AIOps strictement read-only) | Implémenté & évalué (allowlist, RBAC K8s, anti prompt-injection) |
 | **Lot 11** | Parcours formation YouTube en français (14 épisodes reproductibles) | À faire |

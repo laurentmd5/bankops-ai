@@ -14,3 +14,4 @@ Tous les ADR ci-dessous ont été **validés et acceptés** à l'issue du Lot 0.
 | [ADR-008](ADR-008-topologie-hybride-aws-contabo-homelab.md) | Topologie cloud hybride (Contabo Edge + AWS K3s + HomeLab non-critique) | Accepté (GHCR retenu) | Lot 6 / 7 |
 | [ADR-009](ADR-009-odd-opentelemetry-alloy-grafana-cloud.md) | Observability-Driven Development (ODD) avec OpenTelemetry, Alloy et Grafana Cloud | Accepté | Lot 3 / 8 |
 | [ADR-010](ADR-010-bankops-mcp-server-readonly.md) | BankOps MCP Server strictement Read-Only vs Grafana MCP Server | Accepté | Lot 10ter |
+| [ADR-011](ADR-011-homelab-s3-seaweedfs-remplacement-minio.md) | Remplacement de MinIO par SeaweedFS (S3 Open Source Apache-2.0) sur le HomeLab | Accepté | Lot 6 |
