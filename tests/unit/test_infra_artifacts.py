@@ -98,3 +98,25 @@ def test_kubernetes_deployment_and_argocd_enforce_hardening_and_gitops() -> None
     )
     assert argo["spec"]["source"]["repoURL"] == "https://github.com/laurentmd5/bankops-ai.git"
     assert argo["spec"]["source"]["path"] == "infra/kubernetes/overlays/demo"
+
+    # Verify PostgreSQL StatefulSet, Redis, Alembic PreSync Job, and Deployment Guide exist
+    pg_docs = list(
+        yaml.safe_load_all(
+            (INFRA_ROOT / "kubernetes" / "base" / "postgres.yaml").read_text(encoding="utf-8")
+        )
+    )
+    assert any(d and d.get("kind") == "StatefulSet" for d in pg_docs)
+    assert any(d and d.get("kind") == "NetworkPolicy" for d in pg_docs)
+
+    redis_docs = list(
+        yaml.safe_load_all(
+            (INFRA_ROOT / "kubernetes" / "base" / "redis.yaml").read_text(encoding="utf-8")
+        )
+    )
+    assert any(d and d.get("kind") == "Deployment" for d in redis_docs)
+
+    mig_job = yaml.safe_load(
+        (INFRA_ROOT / "kubernetes" / "base" / "migration-job.yaml").read_text(encoding="utf-8")
+    )
+    assert mig_job["metadata"]["annotations"]["argocd.argoproj.io/hook"] == "PreSync"
+    assert (INFRA_ROOT / "docs" / "deployment-guide.md").is_file()

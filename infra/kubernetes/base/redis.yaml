@@ -1,0 +1,105 @@
+# Redis 7 (Non-authoritative cache / rate limit only — Private ClusterIP + NetworkPolicy)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bankops-redis
+  namespace: bankops
+  labels:
+    app: bankops-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bankops-redis
+  template:
+    metadata:
+      labels:
+        app: bankops-redis
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10099
+        runAsGroup: 10099
+        fsGroup: 10099
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          imagePullPolicy: Always
+          command: ["redis-server", "--save", "", "--appendonly", "no"]
+          ports:
+            - name: redis
+              containerPort: 6379
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10099
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bankops-redis
+  namespace: bankops
+  labels:
+    app: bankops-redis
+spec:
+  type: ClusterIP
+  selector:
+    app: bankops-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bankops-redis-netpol
+  namespace: bankops
+spec:
+  podSelector:
+    matchLabels:
+      app: bankops-redis
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: bankops-api
+      ports:
+        - protocol: TCP
+          port: 6379

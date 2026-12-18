@@ -1,0 +1,140 @@
+# PostgreSQL 16 Primary (Source of Accounting Truth — Private ClusterIP + Strict NetworkPolicy)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bankops-postgres
+  namespace: bankops
+  labels:
+    app: bankops-postgres
+spec:
+  serviceName: bankops-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bankops-postgres
+  template:
+    metadata:
+      labels:
+        app: bankops-postgres
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10070
+        runAsGroup: 10070
+        fsGroup: 10070
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:16.8-alpine
+          imagePullPolicy: Always
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          env:
+            - name: POSTGRES_USER
+              value: "bankops"
+            - name: POSTGRES_DB
+              value: "bankops"
+            - name: POSTGRES_PASSWORD_FILE
+              value: "/run/secrets/postgres/password"
+            - name: PGDATA
+              value: "/var/lib/postgresql/data/pgdata"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10070
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "bankops", "-d", "bankops"]
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "bankops", "-d", "bankops"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+            - name: pg-run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+            - name: pg-secrets
+              mountPath: /run/secrets/postgres
+              readOnly: true
+      volumes:
+        - name: pg-run
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: pg-secrets
+          secret:
+            secretName: bankops-postgres-secrets
+            defaultMode: 0400
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bankops-postgres
+  namespace: bankops
+  labels:
+    app: bankops-postgres
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector:
+    app: bankops-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bankops-postgres-netpol
+  namespace: bankops
+spec:
+  podSelector:
+    matchLabels:
+      app: bankops-postgres
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: bankops-api
+        - podSelector:
+            matchLabels:
+              app: bankops-migrations
+      ports:
+        - protocol: TCP
+          port: 5432

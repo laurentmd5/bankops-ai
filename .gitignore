@@ -25,6 +25,14 @@ coverage.xml
 *.pem
 *.key
 
+# Terraform state & local variable files (NEVER commit state or tfvars)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+infra/homelab/seaweedfs/s3.json
+
 # IDE / OS
 .vscode/
 .idea/

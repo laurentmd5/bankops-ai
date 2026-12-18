@@ -3,6 +3,10 @@ kind: Kustomization
 namespace: bankops
 resources:
   - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - migration-job.yaml
   - deployment.yaml
   - service.yaml
+  - edge-service.yaml
   - networkpolicy.yaml

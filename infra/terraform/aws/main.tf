@@ -165,6 +165,7 @@ resource "aws_security_group" "k3s_node" {
 resource "aws_instance" "k3s_core" {
   ami                         = var.ami_id
   instance_type               = var.instance_type
+  key_name                    = var.ssh_key_name
   subnet_id                   = aws_subnet.k3s.id
   vpc_security_group_ids      = [aws_security_group.k3s_node.id]
   associate_public_ip_address = false
@@ -207,4 +208,14 @@ resource "aws_volume_attachment" "postgres_data" {
   device_name = "/dev/xvdf"
   volume_id   = aws_ebs_volume.postgres_data.id
   instance_id = aws_instance.k3s_core.id
+}
+
+# Static EIP avoids a costly NAT Gateway (~$35/mo) while keeping SG strictly locked to WireGuard/SSH
+resource "aws_eip" "k3s_core" {
+  domain   = "vpc"
+  instance = aws_instance.k3s_core.id
+
+  tags = {
+    Name = "bankops-${var.environment}-k3s-eip"
+  }
 }

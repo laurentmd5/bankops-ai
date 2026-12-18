@@ -51,3 +51,9 @@ variable "pg_data_volume_size_gb" {
   type        = number
   default     = 30
 }
+
+variable "ssh_key_name" {
+  description = "Existing AWS EC2 Key Pair name used by Ansible for initial provisioning."
+  type        = string
+  default     = "bankops-demo-key"
+}

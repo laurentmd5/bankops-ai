@@ -1,10 +1,13 @@
 """Application settings validated at startup via pydantic-settings."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_K8S_SECRETS_DIR = Path("/run/secrets/bankops")
 
 
 class Settings(BaseSettings):
@@ -13,6 +16,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
+        secrets_dir=str(_K8S_SECRETS_DIR) if _K8S_SECRETS_DIR.is_dir() else None,
         extra="ignore",
         case_sensitive=False,
     )

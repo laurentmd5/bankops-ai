@@ -33,6 +33,7 @@
 | [Runbooks SRE & Postmortem](docs/runbooks/RB-001-high-latency-or-db-contention.md) | Procédures d'incident (`RB-001` à `RB-004`) et modèle de postmortem sans blâme |
 | [BankOps SRE Agent — AIOps Read-Only (Lot 10)](docs/aiops/sre-agent-design.md) | Allowlist read-only, corrélation alert storm, priorisation `P0`–`P3`, call-chain RCA, RBAC K8s |
 | [BankOps MCP Server (ADR-010)](mcp_server/server.py) | Passerelle MCP Python read-only (Tools Banking/SRE agrégés, Resources Runbooks/ADR, anti path-traversal & anti-PII) |
+| [Guide de Déploiement Hybride (Lots 6–7)](infra/docs/deployment-guide.md) | Déploiement complet AWS Terraform + Ansible/WireGuard + Contabo Caddy + HomeLab SeaweedFS + K3s/Argo CD |
 | [Architecture Decision Records (ADR)](docs/adr/README.md) | ADR-001 à ADR-011 (monolithe, ledger, concurrence, idempotence, CAP, CQRS, Outbox, hybride, ODD, MCP, SeaweedFS) |
 | [Threat Model](docs/threat-model/threat-model.md) | Analyse STRIDE, menaces fintech/ledger, AIOps/prompt injection et frontières de confiance |
 | [Backlog ordonné (Lots 0 à 11)](docs/backlog.md) | Plan de réalisation incrémental, dépendances, critères de sortie et tests associés |

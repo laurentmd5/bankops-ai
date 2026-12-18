@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (gitignored) and fill with your real lab values before running terraform plan/apply
+aws_region             = "eu-west-3"
+environment            = "demo"
+instance_type          = "t3.medium"
+ami_id                 = "ami-REPLACE_WITH_UBUNTU_24_04_LTS_EU_WEST_3"
+ssh_key_name           = "bankops-demo-key"
+contabo_public_ip_cidr = "198.51.100.10/32"
+admin_ssh_cidr         = "203.0.113.10/32"
+pg_data_volume_size_gb = 30
